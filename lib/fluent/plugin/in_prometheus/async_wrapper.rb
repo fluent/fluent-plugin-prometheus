@@ -29,32 +29,46 @@ module Fluent::Plugin
       Response = Struct.new(:code, :body, :headers)
 
       class AsyncHttpWrapper
+        # Async::HTTP has no timeout of its own, so a worker that accepts the
+        # connection but never answers would hold /aggregated_metrics forever.
+        # Give up after 60 seconds, the default read timeout of Net::HTTP.
+        REQUEST_TIMEOUT = 60
+
         def initialize(http)
           @http = http
         end
 
         def get(path)
-          error = nil
-          response = Async::Task.current.async {
+          Async::Task.current.with_timeout(REQUEST_TIMEOUT) do
+            error = nil
+            request = Async::Task.current.async {
+              begin
+                @http.get(path)
+              rescue => e               # Async::Reactor rescue all error. handle it by itself
+                error = e
+              end
+            }
             begin
-              @http.get(path)
-            rescue => e               # Async::Reactor rescue all error. handle it by itself
-              error = e
+              response = request.wait
+            ensure
+              # After a timeout the request still holds its connection, and
+              # closing the client would wait for it.
+              request.stop
             end
-          }.wait
 
-          if error
-            raise error
+            if error
+              raise error
+            end
+
+            body = response.read || ''
+            # Net::HTTP decodes the body by itself. The workers encode their
+            # response with content_encoding, so decode it here as well.
+            if response.headers['content-encoding']&.include?('gzip')
+              body = Zlib.gunzip(body)
+            end
+
+            Response.new(response.status.to_s, body, response.headers)
           end
-
-          body = response.read || ''
-          # Net::HTTP decodes the body by itself. The workers encode their
-          # response with content_encoding, so decode it here as well.
-          if response.headers['content-encoding']&.include?('gzip')
-            body = Zlib.gunzip(body)
-          end
-
-          Response.new(response.status.to_s, body, response.headers)
         end
       end
     end
