@@ -31,7 +31,8 @@ module Fluent::Plugin
       class AsyncHttpWrapper
         # Async::HTTP has no timeout of its own, so a worker that accepts the
         # connection but never answers would hold /aggregated_metrics forever.
-        # Give up after 60 seconds, the default read timeout of Net::HTTP.
+        # Give up after 60 seconds for the whole request, from connecting to
+        # reading the body. Net::HTTP waits up to 60 seconds for each read instead.
         REQUEST_TIMEOUT = 60
 
         def initialize(http)
@@ -39,26 +40,10 @@ module Fluent::Plugin
         end
 
         def get(path)
+          # The request runs in this task, so a timeout is raised inside it and
+          # releases its connection.
           Async::Task.current.with_timeout(REQUEST_TIMEOUT) do
-            error = nil
-            request = Async::Task.current.async {
-              begin
-                @http.get(path)
-              rescue => e               # Async::Reactor rescue all error. handle it by itself
-                error = e
-              end
-            }
-            begin
-              response = request.wait
-            ensure
-              # After a timeout the request still holds its connection, and
-              # closing the client would wait for it.
-              request.stop
-            end
-
-            if error
-              raise error
-            end
+            response = @http.get(path)
 
             body = response.read || ''
             # Net::HTTP decodes the body by itself. The workers encode their

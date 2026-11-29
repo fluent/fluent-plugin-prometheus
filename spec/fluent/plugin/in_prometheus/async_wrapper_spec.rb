@@ -1,19 +1,34 @@
 require 'spec_helper'
 require 'fluent/plugin/in_prometheus'
+begin
+  require 'async/http'
+rescue LoadError
+  # async-http is a runtime dependency of fluentd v1.19.0 and later only.
+  return
+end
 require 'fluent/plugin/in_prometheus/async_wrapper'
 require 'socket'
 
 describe Fluent::Plugin::PrometheusInput::AsyncWrapper do
   let(:client) { Object.new.extend(described_class) }
 
-  it 'gives up on a worker that accepts the connection but does not respond' do
+  it 'times out before a slow worker responds' do
     stub_const("#{described_class}::AsyncHttpWrapper::REQUEST_TIMEOUT", 0.5)
     server = TCPServer.new('127.0.0.1', 0)
     port = server.addr[1]
-    accepted = []
-    acceptor = Thread.new { loop { accepted << server.accept } }
+    answered = Queue.new
+    acceptor = Thread.new do
+      socket = server.accept
+      begin
+        sleep 3
+        answered << true
+        socket.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+      rescue IOError, SystemCallError
+      ensure
+        socket.close
+      end
+    end
 
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     expect {
       Sync do
         client.do_request(host: '127.0.0.1', port: port, secure: false) do |http|
@@ -21,10 +36,10 @@ describe Fluent::Plugin::PrometheusInput::AsyncWrapper do
         end
       end
     }.to raise_error(Async::TimeoutError)
-    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 5
+    expect(answered).to be_empty
   ensure
     acceptor&.kill
-    accepted&.each(&:close)
+    acceptor&.join
     server&.close
   end
 end
