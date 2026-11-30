@@ -1,4 +1,5 @@
 require 'async'
+require 'io/endpoint/wrapper'
 require 'zlib'
 
 module Fluent::Plugin
@@ -16,9 +17,9 @@ module Fluent::Plugin
           if secure
             context = OpenSSL::SSL::SSLContext.new
             context.verify_mode = OpenSSL::SSL::VERIFY_NONE
-            Async::HTTP::Endpoint.parse("https://#{uri_host}:#{port}", ssl_context: context)
+            Async::HTTP::Endpoint.parse("https://#{uri_host}:#{port}", ssl_context: context, wrapper: ConnectWrapper.new)
           else
-            Async::HTTP::Endpoint.parse("http://#{uri_host}:#{port}")
+            Async::HTTP::Endpoint.parse("http://#{uri_host}:#{port}", wrapper: ConnectWrapper.new)
           end
 
         Async::HTTP::Client.open(endpoint) do |client|
@@ -27,6 +28,21 @@ module Fluent::Plugin
       end
 
       Response = Struct.new(:code, :body, :headers)
+
+      # When the host name resolves to more than one address, IO::Endpoint
+      # tries the next address after any error from a connect, also after the
+      # timeout of AsyncHttpWrapper#get. The timer has fired by then, so
+      # nothing would limit the request any more. Raise the timeout again
+      # for the next addresses instead.
+      class ConnectWrapper < IO::Endpoint::Wrapper
+        def connect(*arguments, **options, &block)
+          raise @timeout if @timeout
+          super
+        rescue Async::TimeoutError => error
+          @timeout = error
+          raise
+        end
+      end
 
       class AsyncHttpWrapper
         # Async::HTTP has no timeout of its own, so a worker that accepts the
