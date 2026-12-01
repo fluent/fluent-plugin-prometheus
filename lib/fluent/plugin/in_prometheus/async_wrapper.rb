@@ -1,5 +1,5 @@
 require 'async'
-require 'io/endpoint/wrapper'
+require 'async/http/endpoint'
 require 'zlib'
 
 module Fluent::Plugin
@@ -13,13 +13,14 @@ module Fluent::Plugin
                      host
                    end
         
+        options = defined?(ConnectWrapper) ? { wrapper: ConnectWrapper.new } : {}
         endpoint =
           if secure
             context = OpenSSL::SSL::SSLContext.new
             context.verify_mode = OpenSSL::SSL::VERIFY_NONE
-            Async::HTTP::Endpoint.parse("https://#{uri_host}:#{port}", ssl_context: context, wrapper: ConnectWrapper.new)
+            Async::HTTP::Endpoint.parse("https://#{uri_host}:#{port}", ssl_context: context, **options)
           else
-            Async::HTTP::Endpoint.parse("http://#{uri_host}:#{port}", wrapper: ConnectWrapper.new)
+            Async::HTTP::Endpoint.parse("http://#{uri_host}:#{port}", **options)
           end
 
         Async::HTTP::Client.open(endpoint) do |client|
@@ -34,13 +35,21 @@ module Fluent::Plugin
       # timeout of AsyncHttpWrapper#get. The timer has fired by then, so
       # nothing would limit the request any more. Raise the timeout again
       # for the next addresses instead.
-      class ConnectWrapper < IO::Endpoint::Wrapper
-        def connect(*arguments, **options, &block)
-          raise @timeout if @timeout
-          super
-        rescue Async::TimeoutError => error
-          @timeout = error
-          raise
+      #
+      # async-http before 0.65 builds its endpoints on async-io instead. Its
+      # HostEndpoint only tries the next address after a refused or
+      # unreachable connect, so the timeout is not lost there.
+      if defined?(::IO::Endpoint::Generic) && Async::HTTP::Endpoint < ::IO::Endpoint::Generic
+        require 'io/endpoint/wrapper'
+
+        class ConnectWrapper < ::IO::Endpoint::Wrapper
+          def connect(*arguments, **options, &block)
+            raise @timeout if @timeout
+            super
+          rescue Async::TimeoutError => error
+            @timeout = error
+            raise
+          end
         end
       end
 
