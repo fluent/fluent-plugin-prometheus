@@ -13,7 +13,7 @@ module Fluent::Plugin
                      host
                    end
         
-        options = defined?(ConnectWrapper) ? { wrapper: ConnectWrapper.new } : {}
+        options = AsyncWrapper.const_defined?(:ConnectWrapper, false) ? { wrapper: ConnectWrapper.new } : {}
         endpoint =
           if secure
             context = OpenSSL::SSL::SSLContext.new
