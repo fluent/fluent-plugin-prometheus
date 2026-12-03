@@ -167,7 +167,6 @@ module Fluent::Plugin
       config = {
         BindAddress: @bind,
         Port: @port,
-        MaxClients: 5,
         Logger: WEBrick::Log.new(STDERR, WEBrick::Log::FATAL),
         AccessLog: [],
       }
