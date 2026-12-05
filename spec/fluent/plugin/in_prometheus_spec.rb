@@ -259,6 +259,55 @@ describe Fluent::Plugin::PrometheusInput do
           end
         end
 
+        # Each of these requests needs a second connection to the same server.
+        it 'returns 200 for concurrent /aggregated_metrics requests' do
+          driver.run(timeout: 10) do
+            threads = Array.new(10) do
+              Thread.new do
+                Net::HTTP.start('127.0.0.1', port, verify_mode: OpenSSL::SSL::VERIFY_NONE, use_ssl: true) do |http|
+                  http.get('/aggregated_metrics').code
+                end
+              end
+            end
+            expect(threads.map(&:value)).to all(eq('200'))
+          ensure
+            threads&.each(&:kill)
+          end
+        end
+
+        it 'accepts a new connection while others are kept open' do
+          driver.run(timeout: 10) do
+            open_connections = []
+            10.times do
+              open_connections << Net::HTTP.start('127.0.0.1', port, verify_mode: OpenSSL::SSL::VERIFY_NONE, use_ssl: true)
+            end
+            open_connections.each { |http| expect(http.get('/metrics').code).to eq('200') }
+          ensure
+            open_connections&.each(&:finish)
+          end
+        end
+
+        context 'with MaxClients in extra_conf' do
+          let(:config) do
+            %[
+              @type prometheus
+              bind 127.0.0.1
+              <ssl>
+                enable true
+                extra_conf { "SSLCertName": [["CN", "nobody"], ["DC", "example"]], "MaxClients": 1 }
+              </ssl>
+           ]
+          end
+
+          it 'ignores it and returns 200 for /aggregated_metrics' do
+            driver.run(timeout: 10) do
+              Net::HTTP.start('127.0.0.1', port, verify_mode: OpenSSL::SSL::VERIFY_NONE, use_ssl: true) do |http|
+                expect(http.get('/aggregated_metrics').code).to eq('200')
+              end
+            end
+          end
+        end
+
         context 'with content_encoding gzip' do
           let(:config) do
             %[
