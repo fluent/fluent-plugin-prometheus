@@ -158,7 +158,7 @@ module Fluent::Plugin
 
     private
 
-    # For compatiblity because http helper can't support extra_conf option
+    # For compatibility because http helper can't support extra_conf option
     # Also used for IPv6 addresses that the helper can't serve, see #ipv6_served_by_helper?
     def start_webrick
       require 'webrick/https'
