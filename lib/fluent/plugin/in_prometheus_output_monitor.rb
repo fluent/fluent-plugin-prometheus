@@ -13,6 +13,14 @@ module Fluent::Plugin
     config_param :gauge_all, :bool, default: true
     attr_reader :registry
 
+    # Fluentd supplies a cumulative reading on each poll. A replacement output
+    # can restart at zero, which Prometheus needs to see as a counter reset.
+    class OutputCounter < ::Prometheus::Client::Gauge
+      def type
+        :counter
+      end
+    end
+
     MONITOR_IVARS = [
       :retry,
 
@@ -55,8 +63,6 @@ module Fluent::Plugin
       end
 
       @monitor_agent = Fluent::Plugin::MonitorAgentInput.new
-
-      @gauge_or_counter = @gauge_all ? :gauge : :counter
     end
 
     def start
@@ -224,11 +230,9 @@ module Fluent::Plugin
     end
 
     def get_gauge_or_counter(name, docstring)
-      if @registry.exist?(name)
-        @registry.get(name)
-      else
-        @registry.public_send(@gauge_or_counter, name, docstring: docstring, labels: @base_labels.keys + [:plugin_id, :type])
-      end
+      return get_gauge(name, docstring) if @gauge_all || @registry.exist?(name)
+
+      @registry.register(OutputCounter.new(name, docstring: docstring, labels: @base_labels.keys + [:plugin_id, :type]))
     end
   end
 end
