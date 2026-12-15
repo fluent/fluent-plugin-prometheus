@@ -33,7 +33,7 @@ Or install it yourself as:
 
 ## Usage
 
-fluentd-plugin-prometheus includes 6 plugins.
+fluent-plugin-prometheus includes 6 plugins.
 
 - `prometheus` input plugin
 - `prometheus_monitor` input plugin
@@ -49,7 +49,7 @@ See [sample configuration](./misc/fluentd_sample.conf), or try [tutorial](#try-p
 You have to configure this plugin to expose metrics collected by other Prometheus plugins.
 This plugin provides a metrics HTTP endpoint to be scraped by a Prometheus server on 24231/tcp(default).
 
-With following configuration, you can access http://localhost:24231/metrics on a server where fluentd running.
+With following configuration, you can access http://localhost:24231/metrics on a server where fluentd is running.
 
 ```
 <source>
@@ -71,14 +71,14 @@ To scrape metrics from all workers at once, you can access http://localhost:2423
 
 #### TLS setting
 
-Use `<trasnport tls>`. See [transport config article](https://docs.fluentd.org/configuration/transport-section) for more details.
+Use `<transport tls>`. See [transport config article](https://docs.fluentd.org/configuration/transport-section) for more details.
 
 ```
 <source>
   @type prometheus
   <transport tls>
     # TLS parameters...
-  </transport
+  </transport>
 </source>
 ```
 
@@ -112,7 +112,7 @@ More configuration parameters:
 
 ### prometheus_output_monitor input plugin
 
-This plugin collects internal metrics for output plugin in Fluentd. This is similar to `prometheus_monitor` plugin, but specialized for output plugin. There are Many metrics `prometheus_monitor` does not include, such as `num_errors`, `retry_wait` and so on.
+This plugin collects internal metrics for output plugin in Fluentd. This is similar to `prometheus_monitor` plugin, but specialized for output plugin. There are many metrics `prometheus_monitor` does not include, such as `num_errors`, `retry_wait` and so on.
 
 #### Exposed metrics
 
@@ -194,7 +194,7 @@ More configuration parameters:
 
 ### prometheus output/filter plugin
 
-Both output/filter plugins instrument metrics from records. Both plugins have no impact against values of each records, just read.
+Both output/filter plugins instrument metrics from records. Both plugins have no impact against values of each record, just read.
 
 Assuming you have following configuration and receiving message,
 
@@ -260,9 +260,9 @@ In output plugin style:
 </match>
 ```
 
-With above configuration, the plugin collects a metric named `message_foo_counter` from key `foo` of each records.
+With above configuration, the plugin collects a metric named `message_foo_counter` from key `foo` of each record.
 
-You can access nested keys in records via dot or bracket notation (https://docs.fluentd.org/plugin-helper-overview/api-plugin-helper-record_accessor#syntax), for example: `$.kubernetes.namespace`, `$['key1'][0]['key2']`. The record accessor is enable only if the value starts with `$.` or `$[`.
+You can access nested keys in records via dot or bracket notation (https://docs.fluentd.org/plugin-helper-overview/api-plugin-helper-record_accessor#syntax), for example: `$.kubernetes.namespace`, `$['key1'][0]['key2']`. The record accessor is enabled only if the value starts with `$.` or `$[`.
 
 See Supported Metric Type and Labels for more configuration parameters.
 
@@ -416,11 +416,11 @@ For details of each metric type, see [Prometheus documentation](http://prometheu
 - `type`: metric type (required)
 - `desc`: description of this metric (required)
 - `key`: key name of record for instrumentation (**optional**)
-- `initialized`: boolean controlling initilization of metric (**optional**). See [Metric initialization](#metric-initialization)
+- `initialized`: boolean controlling initialization of metric (**optional**). See [Metric initialization](#metric-initialization)
 - `<labels>`: additional labels for this metric (optional). See [Labels](#labels)
-- `<initlabels>`: labels to use for initialization of ReccordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
+- `<initlabels>`: labels to use for initialization of RecordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
 
-If key is empty, the metric values is treated as 1, so the counter increments by 1 on each record regardless of contents of the record.
+If key is empty, the metric value is treated as 1, so the counter increments by 1 on each record regardless of contents of the record.
 
 ### gauge type
 
@@ -442,9 +442,9 @@ If key is empty, the metric values is treated as 1, so the counter increments by
 - `type`: metric type (required)
 - `desc`: description of metric (required)
 - `key`: key name of record for instrumentation (required)
-- `initialized`: boolean controlling initilization of metric (**optional**). See [Metric initialization](#metric-initialization)
+- `initialized`: boolean controlling initialization of metric (**optional**). See [Metric initialization](#metric-initialization)
 - `<labels>`: additional labels for this metric (optional). See [Labels](#labels)
-- `<initlabels>`: labels to use for initialization of ReccordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
+- `<initlabels>`: labels to use for initialization of RecordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
 
 ### summary type
 
@@ -466,9 +466,9 @@ If key is empty, the metric values is treated as 1, so the counter increments by
 - `type`: metric type (required)
 - `desc`: description of metric (required)
 - `key`: key name of record for instrumentation (required)
-- `initialized`: boolean controlling initilization of metric (**optional**). See [Metric initialization](#metric-initialization)
+- `initialized`: boolean controlling initialization of metric (**optional**). See [Metric initialization](#metric-initialization)
 - `<labels>`: additional labels for this metric (optional). See [Labels](#labels)
-- `<initlabels>`: labels to use for initialization of ReccordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
+- `<initlabels>`: labels to use for initialization of RecordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
 
 ### histogram type
 
@@ -491,10 +491,10 @@ If key is empty, the metric values is treated as 1, so the counter increments by
 - `type`: metric type (required)
 - `desc`: description of metric (required)
 - `key`: key name of record for instrumentation (required)
-- `initialized`: boolean controlling initilization of metric (**optional**). See [Metric initialization](#metric-initialization)
+- `initialized`: boolean controlling initialization of metric (**optional**). See [Metric initialization](#metric-initialization)
 - `buckets`: buckets of record for instrumentation (optional)
 - `<labels>`: additional labels for this metric (optional). See [Labels](#labels)
-- `<initlabels>`: labels to use for initialization of ReccordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
+- `<initlabels>`: labels to use for initialization of RecordAccessors/Placeholder labels (**optional**). See [Metric initialization](#metric-initialization)
 
 ## Labels
 
@@ -511,9 +511,9 @@ You can add labels with static value or dynamic value from records. In `promethe
 </labels>
 ```
 
-All labels sections has same format. Each lines have key/value for label.
+All labels sections have the same format. Each line has a key/value for a label.
 
-You can access nested fields in records via dot or bracket notation (https://docs.fluentd.org/plugin-helper-overview/api-plugin-helper-record_accessor#syntax), for example: `$.kubernetes.namespace`, `$['key1'][0]['key2']`. The record accessor is enable only if the value starts with `$.` or `$[`. Other values are handled as raw string as is and may be expanded by placeholder described later.
+You can access nested fields in records via dot or bracket notation (https://docs.fluentd.org/plugin-helper-overview/api-plugin-helper-record_accessor#syntax), for example: `$.kubernetes.namespace`, `$['key1'][0]['key2']`. The record accessor is enabled only if the value starts with `$.` or `$[`. Other values are handled as raw string as is and may be expanded by placeholder described later.
 
 You can use placeholder for label values. The placeholders will be expanded from reserved values and records.
 If you specify `${hostname}`, it will be expanded by value of a hostname where fluentd runs.
@@ -530,7 +530,7 @@ Reserved placeholders are:
 - `${tag_prefix[N]}` refers to the [0..N] part of the tag.
   - only available in Prometheus output/filter plugin
 - `${tag_suffix[N]}` refers to the [`tagsize`-1-N..] part of the tag.
-  - where `tagsize` is the size of tag which is splitted with `.` (when tag is `1.2.3`, then `tagsize` is 3)
+  - where `tagsize` is the size of tag which is split with `.` (when tag is `1.2.3`, then `tagsize` is 3)
   - only available in Prometheus output/filter plugin
 
 ### Metric initialization
@@ -550,7 +550,7 @@ You can configure if a metric should be initialized to its zero value before rec
 </metric>
 ```
 
-If your labels contains ReccordAccessors or Placeholders, you must use `<initlabels>` to specify the values your ReccordAccessors/Placeholders will take. This feature is useful only if your Placeholders/ReccordAccessors contain deterministic values. Initialization will create as many zero value metrics as `<initlabels>` blocks you defined.
+If your labels contain RecordAccessors or Placeholders, you must use `<initlabels>` to specify the values your RecordAccessors/Placeholders will take. This feature is useful only if your Placeholders/RecordAccessors contain deterministic values. Initialization will create as many zero value metrics as `<initlabels>` blocks you defined.
 Potential reserved placeholders `${hostname}` and `${worker_id}`, as well as static labels, are automatically added and should not be specified in `<initlabels>` configuration.
 
 ```
@@ -582,7 +582,7 @@ Potential reserved placeholders `${hostname}` and `${worker_id}`, as well as sta
 
 ### top-level labels and labels inside metric
 
-Prometheus output/filter plugin can have multiple metric section. Top-level labels section specifies labels for all metrics. Labels section inside metric section specifies labels for the metric. Both are specified, labels are merged.
+Prometheus output/filter plugin can have multiple metric sections. Top-level labels section specifies labels for all metrics. Labels section inside metric section specifies labels for the metric. When both are specified, labels are merged.
 
 ```
 <filter message>
