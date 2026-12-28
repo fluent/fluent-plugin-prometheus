@@ -5,7 +5,7 @@ This file is for AI coding agents (Claude Code, Cursor, Codex, Copilot, ...) wor
 ## Repository layout
 
 - `lib/fluent/plugin/in_prometheus.rb` - the `prometheus` input, which serves `/metrics` and `/aggregated_metrics`. It uses the `http_server` plugin helper, or WEBrick directly (`start_webrick`) for `<ssl>` with `extra_conf` and for some IPv6 addresses. When you change one path or one endpoint, check if the others have the same problem.
-- `lib/fluent/plugin/in_prometheus/async_wrapper.rb` - sends the requests to the other workers for `/aggregated_metrics` when the `async` gem is installed. Without it, `do_request` in `in_prometheus.rb` sends them.
+- `lib/fluent/plugin/in_prometheus/async_wrapper.rb` - sends the requests to the other workers for `/aggregated_metrics` when the `http_server` helper is used and the `async-http` gem is installed. Otherwise, including always with WEBrick, `do_request` in `in_prometheus.rb` sends them.
 - `lib/fluent/plugin/prometheus_metrics.rb` - merges the metrics of all workers for `/aggregated_metrics`
 - `lib/fluent/plugin/in_prometheus_monitor.rb`, `in_prometheus_output_monitor.rb` and `in_prometheus_tail_monitor.rb` - the inputs that export the internal metrics of Fluentd
 - `lib/fluent/plugin/filter_prometheus.rb` and `out_prometheus.rb` - the `prometheus` filter and output. Both use `lib/fluent/plugin/prometheus.rb` for `<metric>`, `<labels>` and `<initlabels>`, so a change there affects both.
