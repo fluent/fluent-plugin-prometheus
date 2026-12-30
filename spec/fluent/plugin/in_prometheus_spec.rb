@@ -31,6 +31,15 @@ describe Fluent::Plugin::PrometheusInput do
       end
     end
 
+    describe 'bind with brackets' do
+      let(:config) { CONFIG + %[
+  bind "[::1]"
+] }
+      it 'should remove the brackets' do
+        expect(driver.instance.bind).to eq('::1')
+      end
+    end
+
     describe 'default bind' do
       let(:config) { CONFIG }
       it 'should be accessible from 127.0.0.1 by default' do

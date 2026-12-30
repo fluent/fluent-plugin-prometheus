@@ -160,7 +160,9 @@ module Fluent::Plugin
     # IPv6 is served by the http_server helper only where it behaves like WEBrick,
     # see #ipv6_served_by_helper?
     def use_webrick?
-      (@ssl && @ssl['enable'] && @ssl['extra_conf']) || (@bind.include?(':') && !ipv6_served_by_helper?)
+      return true if @ssl && @ssl['enable'] && @ssl['extra_conf']
+
+      @bind.include?(':') && !ipv6_served_by_helper?
     end
 
     # For compatibility because http helper can't support extra_conf option
