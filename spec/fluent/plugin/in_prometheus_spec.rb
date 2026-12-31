@@ -31,6 +31,15 @@ describe Fluent::Plugin::PrometheusInput do
       end
     end
 
+    describe 'bind with brackets' do
+      let(:config) { CONFIG + %[
+  bind "[::1]"
+] }
+      it 'should remove the brackets' do
+        expect(driver.instance.bind).to eq('::1')
+      end
+    end
+
     describe 'default bind' do
       let(:config) { CONFIG }
       it 'should be accessible from 127.0.0.1 by default' do
@@ -141,7 +150,7 @@ describe Fluent::Plugin::PrometheusInput do
 
       it 'raises ConfigError on fluentd older than v1.20.0' do
         stub_const('Fluent::VERSION', '1.19.4')
-        expect { driver.run(timeout: 1) }.to raise_error(Fluent::ConfigError, /IPv6 with TLS needs fluentd v1.20.0 or later/)
+        expect { driver }.to raise_error(Fluent::ConfigError, /IPv6 with TLS needs fluentd v1.20.0 or later/)
       end
     end
 
@@ -159,9 +168,7 @@ describe Fluent::Plugin::PrometheusInput do
 
         it 'raises ConfigError even on fluentd v1.20.0 or later' do
           stub_const('Fluent::VERSION', '1.20.0')
-          expect(driver.instance).not_to receive(:start_webrick)
-          expect(driver.instance).not_to receive(:http_server_create_http_server)
-          expect { driver.run(timeout: 1) }.to raise_error(Fluent::ConfigError, /a specific bind address instead of ::/)
+          expect { driver }.to raise_error(Fluent::ConfigError, /a specific bind address instead of ::/)
         end
       end
     end
@@ -178,11 +185,9 @@ describe Fluent::Plugin::PrometheusInput do
          ]
       end
 
-      it 'raises ConfigError before any server starts, even on fluentd v1.20.0 or later' do
+      it 'raises ConfigError even on fluentd v1.20.0 or later' do
         stub_const('Fluent::VERSION', '1.20.0')
-        expect(driver.instance).not_to receive(:start_webrick)
-        expect(driver.instance).not_to receive(:http_server_create_http_server)
-        expect { driver.run(timeout: 1) }.to raise_error(Fluent::ConfigError, /IPv6 with TLS needs fluentd v1.20.0 or later/)
+        expect { driver }.to raise_error(Fluent::ConfigError, /IPv6 with TLS needs fluentd v1.20.0 or later/)
       end
     end
 
@@ -476,20 +481,34 @@ describe Fluent::Plugin::PrometheusInput do
         end
       end
 
-      context 'when only private_key_path is geven' do
-        let(:config) do
-          %[
-            @type prometheus
-            bind 127.0.0.1
-            <ssl>
-              enable true
-              private_key_path path
-            </ssl>
-           ]
-        end
+      ['certificate_path', 'private_key_path'].each do |param|
+        ['', 'extra_conf {}'].each do |extra_conf|
+          context "when only #{param} is given#{' with extra_conf' unless extra_conf.empty?}" do
+            let(:ssl_enable) { true }
+            let(:config) do
+              %[
+                @type prometheus
+                bind 127.0.0.1
+                <ssl>
+                  enable #{ssl_enable}
+                  #{param} path
+                  #{extra_conf}
+                </ssl>
+              ]
+            end
 
-        it 'raises ConfigError' do
-          expect { driver.run(timeout: 1) }.to raise_error(Fluent::ConfigError, 'both certificate_path and private_key_path must be defined')
+            it 'raises ConfigError' do
+              expect { driver }.to raise_error(Fluent::ConfigError, 'both certificate_path and private_key_path must be defined')
+            end
+
+            context 'and enable is false' do
+              let(:ssl_enable) { false }
+
+              it 'does not raise an error' do
+                expect { driver }.not_to raise_error
+              end
+            end
+          end
         end
       end
     end

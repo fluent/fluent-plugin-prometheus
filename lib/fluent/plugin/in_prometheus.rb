@@ -67,6 +67,12 @@ module Fluent::Plugin
       @num_workers = sysconf && sysconf.workers ? sysconf.workers : 1
       @secure = @transport_config.protocol == :tls || (@ssl && @ssl['enable'])
 
+      # Normalize bind address: strip brackets if present (for consistency)
+      # Brackets are only for URI formatting, not for socket binding
+      @bind = @bind[1..-2] if @bind.start_with?('[') && @bind.end_with?(']')
+
+      validate_tls_settings
+
       @base_port = @port
       @port += fluentd_worker_id
 
@@ -80,10 +86,6 @@ module Fluent::Plugin
     def start
       super
 
-      # Normalize bind address: strip brackets if present (for consistency)
-      # Brackets are only for URI formatting, not for socket binding
-      @bind = @bind[1..-2] if @bind.start_with?('[') && @bind.end_with?(']')
-
       scheme = @secure ? 'https' : 'http'
       # Format bind address properly for URLs (add brackets for IPv6)
       bind_display = @bind.include?(':') ? "[#{@bind}]" : @bind
@@ -91,18 +93,7 @@ module Fluent::Plugin
 
       proto = @secure ? :tls : :tcp
 
-      # extra_conf is passed to WEBrick as SSL options, so it needs WEBrick.
-      # IPv6 is served by the http_server helper only where it behaves like WEBrick,
-      # see #ipv6_served_by_helper?
-      ipv6 = @bind.include?(':')
-      use_webrick = (@ssl && @ssl['enable'] && @ssl['extra_conf']) || (ipv6 && !ipv6_served_by_helper?)
-
-      # The WEBrick server only takes TLS settings from the deprecated <ssl> section
-      if ipv6 && @secure && use_webrick
-        raise Fluent::ConfigError, 'IPv6 with TLS needs fluentd v1.20.0 or later, <transport tls> instead of <ssl> extra_conf, and a specific bind address instead of :: or an address with a zone ID. Use bind 0.0.0.0 with TLS, or bind ::1 without TLS.'
-      end
-
-      if use_webrick
+      if use_webrick?
         start_webrick
         return
       end
@@ -117,10 +108,6 @@ module Fluent::Plugin
 
       tls_opt = if @ssl && @ssl['enable']
                   ssl_config = {}
-
-                  if (@ssl['certificate_path'] && @ssl['private_key_path'].nil?) || (@ssl['certificate_path'].nil? && @ssl['private_key_path'])
-                    raise Fluent::ConfigError.new('both certificate_path and private_key_path must be defined')
-                  end
 
                   if @ssl['certificate_path']
                     ssl_config['cert_path'] = @ssl['certificate_path']
@@ -158,6 +145,26 @@ module Fluent::Plugin
 
     private
 
+    def validate_tls_settings
+      # The WEBrick server only takes TLS settings from the deprecated <ssl> section
+      if @bind.include?(':') && @secure && use_webrick?
+        raise Fluent::ConfigError, 'IPv6 with TLS needs fluentd v1.20.0 or later, <transport tls> instead of <ssl> extra_conf, and a specific bind address instead of :: or an address with a zone ID. Use bind 0.0.0.0 with TLS, or bind ::1 without TLS.'
+      end
+
+      if @ssl && @ssl['enable'] && @ssl['certificate_path'].nil? != @ssl['private_key_path'].nil?
+        raise Fluent::ConfigError, 'both certificate_path and private_key_path must be defined'
+      end
+    end
+
+    # extra_conf is passed to WEBrick as SSL options, so it needs WEBrick.
+    # IPv6 is served by the http_server helper only where it behaves like WEBrick,
+    # see #ipv6_served_by_helper?
+    def use_webrick?
+      return true if @ssl && @ssl['enable'] && @ssl['extra_conf']
+
+      @bind.include?(':') && !ipv6_served_by_helper?
+    end
+
     # For compatibility because http helper can't support extra_conf option
     # Also used for IPv6 addresses that the helper can't serve, see #ipv6_served_by_helper?
     def start_webrick
@@ -174,10 +181,6 @@ module Fluent::Plugin
       
       # Configure SSL if enabled
       if @ssl && @ssl['enable']
-        if (@ssl['certificate_path'] && @ssl['private_key_path'].nil?) || (@ssl['certificate_path'].nil? && @ssl['private_key_path'])
-          raise RuntimeError.new("certificate_path and private_key_path most both be defined")
-        end
-
         ssl_config = {
           SSLEnable: true,
           SSLCertName: [['CN', 'nobody'], ['DC', 'example']]
